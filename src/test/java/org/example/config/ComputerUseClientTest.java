@@ -50,7 +50,7 @@ public class ComputerUseClientTest {
             assertEquals("required", request.path("tool_choice").asText());
             var names = new HashSet<String>();
             request.path("tools").forEach(tool -> names.add(tool.path("name").asText()));
-            assertEquals(Set.of("list_files", "file_info", "search_in_file", "read_file", "write_file", "append_file", "open_spotlight", "click", "type", "scroll", "press_key", "finish", "screenshot"), names);
+            assertEquals(Set.of("read_file", "write_file", "append_file", "open_spotlight", "click", "type", "scroll", "press_key", "finish", "screenshot"), names);
             for (var tool : request.path("tools")) {
                 assertTrue(tool.at("/parameters/properties/memory/properties/facts").isObject());
             }
@@ -91,10 +91,31 @@ public class ComputerUseClientTest {
             memory.remove("remaining");
             output.set(json.createObjectNode().put("type", "function_call").put("call_id", "id4")
                     .put("name", "append_file").put("arguments", arguments.toString()).toString());
-            var partial = agent.plan("Test", null);
-            assertEquals(1, json.readTree(body.get()).at("/input/0/content").size());
+            var partial = agent.plan("Test", image);
+            assertEquals(2, json.readTree(body.get()).at("/input/0/content").size());
             assertTrue(partial.memory().remaining().isEmpty());
             assertTrue(partial.memory().facts().contains("8°C"));
+
+            // Zwei aufeinanderfolgende Klicks mit abweichenden Memory-Formaten.
+            for (int offset : new int[]{0, 30}) {
+                var list = json.createObjectNode().put("x", 1).put("y", 1);
+                var report = list.putObject("memory");
+                report.putObject("facts").put("downloads.count", offset + 30);
+                report.put("remaining", "Read files");
+                report.putArray("completed").addNull().add("List page");
+                report.put("extra", "ignored");
+                output.set(json.createObjectNode().put("type", "function_call").put("call_id", "list" + offset)
+                        .put("name", "click").put("arguments", list.toString()).toString());
+                var page = agent.plan("Test", image);
+                assertEquals(new ComputerTools.Click(1, 1), page.action());
+                assertTrue(page.memory().facts().contains("downloads.count=" + (offset + 30)));
+                assertTrue(page.memory().remaining().contains("Read files"));
+                assertTrue(page.memory().completed().contains("List page"));
+                list.put("x", "bad");
+                output.set(json.createObjectNode().put("type", "function_call").put("call_id", "bad")
+                        .put("name", "click").put("arguments", list.toString()).toString());
+                assertThrows(IOException.class, () -> agent.plan("Test", image));
+            }
 
             // Derselbe Endpunkt bekommt im Browsermodus nur die Browserfunktionen.
             output.set("""

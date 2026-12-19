@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.util.Base64;
 import java.util.List;
 import org.example.memory.AgentMemory;
+import org.example.memory.MemoryParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -52,25 +53,22 @@ public final class ComputerUseClient implements AgentLoop.Planner {
     /** Sends the entire supplied image to the model. Only pass approved test data. */
     public Proposal nextAction(String prompt, BufferedImage screenshot) throws IOException {
         if (prompt.isBlank()) throw new IllegalArgumentException("Leere Aufgabe");
+        var png = new ByteArrayOutputStream();
+        if (!ImageIO.write(screenshot, "png", png)) throw new IOException("PNG-Encoder fehlt");
+        var image = ResponseInputImage.builder()
+                .detail(ResponseInputImage.Detail.HIGH)
+                .imageUrl("data:image/png;base64," + Base64.getEncoder().encodeToString(png.toByteArray()))
+                .build();
         var message = ResponseInputItem.Message.builder()
                 .role(ResponseInputItem.Message.Role.USER)
-                .addInputTextContent(prompt);
-        String context = instructions;
-        if (screenshot != null) {
-            var png = new ByteArrayOutputStream();
-            if (!ImageIO.write(screenshot, "png", png)) throw new IOException("PNG encoder missing");
-            var image = ResponseInputImage.builder().detail(ResponseInputImage.Detail.HIGH)
-                    .imageUrl("data:image/png;base64," + Base64.getEncoder().encodeToString(png.toByteArray()))
-                    .build();
-            message.addContent(image);
-            context += "\nScreenshot size in pixels: " + screenshot.getWidth() + " x " + screenshot.getHeight();
-        } else {
-            context += "\nFile result only. Request a screenshot before returning to screen controls.";
-        }
+                .addInputTextContent(prompt)
+                .addContent(image)
+                .build();
         var request = ResponseCreateParams.builder()
                 .model(model)
-                .instructions(context)
-                .inputOfResponse(List.of(ResponseInputItem.ofMessage(message.build())))
+                .instructions(instructions + "\nScreenshot size in pixels: "
+                        + screenshot.getWidth() + " x " + screenshot.getHeight())
+                .inputOfResponse(List.of(ResponseInputItem.ofMessage(message)))
                 .toolChoice(ToolChoiceOptions.REQUIRED);
         tools.register(request);
 
@@ -90,16 +88,12 @@ public final class ComputerUseClient implements AgentLoop.Planner {
         }
         String arguments = call.arguments().orElseThrow(() -> new InvalidResponse("Missing tool arguments."));
         ObjectNode fields = parseArguments(arguments);
-        AgentMemory.Update update = parseMemory(fields);
+        AgentMemory.Update update = MemoryParser.parse(fields.remove("memory"));
         ComputerTools.Action action;
         try {
             action = tools.parse(name, fields.toString());
         } catch (IOException | IllegalArgumentException error) {
             throw new InvalidResponse("Invalid arguments for " + name + ". Check required fields and types.");
-        }
-        if (screenshot == null && !(action instanceof org.example.tools.files.FileTools.FileAction)
-                && !(action instanceof ComputerTools.Finish) && !(action instanceof ComputerTools.Screenshot)) {
-            throw new InvalidResponse("Request a screenshot before returning to screen controls.");
         }
         if (action instanceof ComputerTools.Click click
                 && (click.x() >= screenshot.getWidth() || click.y() >= screenshot.getHeight())) {
@@ -115,23 +109,5 @@ public final class ComputerUseClient implements AgentLoop.Planner {
             throw new InvalidResponse("Malformed JSON in tool arguments.");
         }
         throw new InvalidResponse("Tool arguments must be a JSON object.");
-    }
-
-    private AgentMemory.Update parseMemory(ObjectNode fields) throws InvalidResponse {
-        var report = fields.remove("memory");
-        if (report == null || report.isNull()) return AgentMemory.EMPTY;
-        if (!(report instanceof ObjectNode memory)) throw new InvalidResponse("Memory must be a JSON object.");
-        // Fehlende Berichtsfelder sind keine fehlerhaften Maus- oder Tastaturbefehle.
-        for (String key : List.of("previousResult", "description")) {
-            if (!memory.hasNonNull(key)) memory.put(key, "");
-        }
-        for (String key : List.of("facts", "completed", "remaining")) {
-            if (!memory.hasNonNull(key)) memory.putArray(key);
-        }
-        try {
-            return JSON.treeToValue(memory, AgentMemory.Update.class);
-        } catch (JsonProcessingException e) {
-            throw new InvalidResponse("Invalid memory. Use string arrays for facts, completed and remaining.");
-        }
     }
 }

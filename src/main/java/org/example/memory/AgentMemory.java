@@ -59,8 +59,6 @@ public final class AgentMemory {
     private final Set<String> failedWrites = new HashSet<>();
 
     public void rememberFile(String name, String result, boolean writing) {
-        // Nur das jüngste Dokumentfragment senden, keine Sammlung ganzer Dokumente.
-        files.clear();
         files.put(name, result);
         if (writing) {
             if (result.startsWith("Verified on disk:")) failedWrites.remove(name);

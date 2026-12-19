@@ -1,14 +1,14 @@
 # Fortschritt – Computer Use Agent mit DeepSeek
 
-**Stand 19.12.2026 · Dateisuche und Fortschrittsprüfung lokal getestet**
+**Stand 19.12.2026 · Ursprüngliche TXT-Tools wiederhergestellt**
 
-**Als Nächstes** den Rechnungsauftrag mit DeepSeek in einer isolierten Sitzung prüfen. Erwartete Summe für die drei Testrechnungen ist 1.868,30 €.
+**Als Nächstes** den Wetterauftrag mit DeepSeek in einer isolierten Sitzung prüfen und die Zeile in output/notizen.txt kontrollieren.
 
 **Offene Desktoptests** [SpotlightAppSearch](../src/test/java/org/example/tools/SpotlightAppSearch.java) mit geschlossenem Spotlight starten und die Suche nach Safari beobachten. Danach [ManualDesktopCheck](../src/test/java/org/example/tools/ManualDesktopCheck.java) in IntelliJ über main starten und „Test starten“ klicken. Die sieben Prüfungen im Fenster ablesen. Ein erfolgreiches Bild des eigenen Fensters belegt noch keine Aufnahmeberechtigung für fremde Programme.
 
 ## Erledigt
 
-- [x] Begrenzte Dateizugriffe für PDF, TXT und CSV, Fakten nach Schlüssel und Wiederholungsschutz eingebaut.
+- [x] Fakten nach Schlüssel und Wiederholungsschutz eingebaut.
 
 - [x] Swing-Oberfläche mit Moduswahl, Start, Abbruch, Protokoll und Endergebnis erstellt.
 
@@ -34,7 +34,7 @@ Für die Oberfläche [AgentApp](../src/main/java/org/example/ui/AgentApp.java) �
 
 ### Terminal
 
-Main erkennt Webaufgaben anhand von URLs und Stichwörtern. Mit `--browser` oder `--desktop` lässt sich die Auswahl erzwingen. Ohne Argumente startet die Wetteraufgabe. Drei aufeinanderfolgende Screenshot-Anfragen stoppen den Lauf.
+Main erkennt Webaufgaben anhand von URLs und Stichwörtern. Mit `--browser` oder `--desktop` lässt sich die Auswahl erzwingen. Ohne Argumente startet die Bahnaufgabe. Drei aufeinanderfolgende Screenshot-Anfragen stoppen den Lauf.
 
 Für Playwright in Main als Programmargument `--browser Öffne https://example.com und lies die Überschrift vor.` verwenden. Edge muss installiert sein. Für Chrome die VM-Option `-Dbrowser.channel=chrome` setzen. Der Agent sendet Seitenbilder und Seitenstruktur an DeepSeek und schließt das temporäre Profil am Ende. Nur Testdaten verwenden.
 
@@ -42,7 +42,7 @@ Der lokale Formulartest läuft ohne DeepSeek mit `mvn -Dtest=BrowserIntegrationT
 
 ### Desktopmodus ohne --browser
 
-Main mit JDK 25 in einer isolierten Testsitzung starten. Ohne Argumente gilt die voreingestellte Wetteraufgabe. Nach fünf Sekunden wird der Hauptbildschirm automatisch aufgenommen und an DeepSeek gesendet. Kosten sind möglich. Maus und Tastatur arbeiten ohne Rückfrage. Nur in einer isolierten Testsitzung verwenden. Zum Abbruch IDE-Stopp oder Strg+C nutzen.
+Main mit JDK 25 in einer isolierten Testsitzung starten. Ohne Argumente gilt die voreingestellte Bahnaufgabe. Nach fünf Sekunden wird der Hauptbildschirm automatisch aufgenommen und an DeepSeek gesendet. Kosten sind möglich. Maus und Tastatur arbeiten ohne Rückfrage. Nur in einer isolierten Testsitzung verwenden. Zum Abbruch IDE-Stopp oder Strg+C nutzen.
 
 ## Offene Fragen
 Ist der vorhandene Schlüssel für DeepSeek freigeschaltet?
@@ -61,7 +61,7 @@ Das OpenAI-Java-SDK sendet Anfragen an https://api.deepseek.com/responses und ve
 
 ## Arbeitsprotokoll
 
-Nach jeder Arbeitseinheit die Checkliste und **Als Nächstes** den Rechnungsauftrag mit DeepSeek in einer isolierten Sitzung prüfen. Erwartete Summe für die drei Testrechnungen ist 1.868,30 €.
+Nach jeder Arbeitseinheit die Checkliste und den nächsten Schritt aktualisieren.
 
 **Offene Desktoptests** aktualisieren. Hier jeweils Datum, Änderung, Prüfergebnis und offene Punkte ergänzen.
 
@@ -86,3 +86,6 @@ Nach jeder Arbeitseinheit die Checkliste und **Als Nächstes** den Rechnungsauft
 | 19.12.2026 | Swing-Oberfläche mit AgentRunner verbunden | 26 Tests bestanden. Swing-Komponenten ohne sichtbares Fenster und ohne Live-Modell getestet. |
 | 19.12.2026 | Tool-Aufruf angefordert, fehlende Memory-Felder toleriert und Fehlerdiagnosen präzisiert | 27 Tests bestanden. Ursprüngliche Live-Antwort unbekannt. |
 | 19.12.2026 | Dateisuche, Speicher und Fortschrittsprüfung | 32 Tests bestanden. Alle drei Bruttobeträge lokal extrahiert. Live-Modell offen. |
+| 19.12.2026 | MemoryParser verarbeitet abweichende Berichtsformate feldweise | Maven erfolgreich. Zwei simulierte Downloads-Seiten und fehlerhafte Aktionsparameter geprüft. Live-Antwort unbekannt. |
+| 19.12.2026 | PDF-, CSV- und Ordnererweiterung zurückgenommen. Ursprüngliche TXT-Tools wiederhergestellt. | 29 Tests bestanden. |
+| 19.12.2026 | Git-Abgabe vorbereitet | Startanleitung, Testbefehle und Grenzen in README.md dokumentiert. |

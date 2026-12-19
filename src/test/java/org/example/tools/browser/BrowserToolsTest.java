@@ -10,7 +10,7 @@ public class BrowserToolsTest {
     @Test public void onlyRegistersBrowserActions() throws IOException {
         var builder = ResponseCreateParams.builder().model("test").input("test");
         TOOLS.register(builder);
-        assertEquals(18, builder.build().tools().orElseThrow().size());
+        assertEquals(15, builder.build().tools().orElseThrow().size());
         assertEquals(new FillInput("e2", "Berlin"),
                 TOOLS.parse("fill_input", "{\"ref\":\"e2\",\"text\":\"Berlin\"}"));
         assertThrows(IllegalArgumentException.class, () -> TOOLS.parse("click", "{}"));

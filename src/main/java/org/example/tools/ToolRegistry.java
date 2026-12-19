@@ -59,14 +59,6 @@ public final class ToolRegistry {
         var spec = tools.stream().filter(tool -> tool.name().equals(name)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unbekanntes Tool"));
         if (!arguments.stripLeading().startsWith("{")) throw new IllegalArgumentException("JSON-Objekt erwartet");
-        // Ältere Clients übergeben bei read_file nur den Dateinamen.
-        if (spec.type() == FileTools.ReadFile.class) {
-            var fields = (com.fasterxml.jackson.databind.node.ObjectNode) JSON.readTree(arguments);
-            if (!fields.has("page")) fields.put("page", 1);
-            if (!fields.has("offset")) fields.put("offset", 0);
-            if (!fields.has("maxCharacters")) fields.put("maxCharacters", 3000);
-            return JSON.treeToValue(fields, FileTools.ReadFile.class);
-        }
         return JSON.readValue(arguments, spec.type());
     }
 }

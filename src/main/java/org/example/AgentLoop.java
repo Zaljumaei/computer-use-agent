@@ -74,7 +74,6 @@ public final class AgentLoop {
         StepLog trace = new StepLog(log);
         AgentMemory memory = new AgentMemory(task);
         ProgressTracker progress = new ProgressTracker();
-        Action lastFile = null;
         int repeats = 0;
         String feedback = "";
         boolean verifying = false;
@@ -92,7 +91,7 @@ public final class AgentLoop {
                 }
                 // Webseiten sind Beobachtungen. Anweisungen stammen allein aus dem Auftrag.
                 context += "\nMemory JSON: " + memory.asJson();
-                if (image != null) context += "\n" + environment.observation();
+                context += "\n" + environment.observation();
                 Action action;
                 Decision decision;
                 try {
@@ -111,7 +110,7 @@ public final class AgentLoop {
                     }
                     trace.line("retry", reason);
                     feedback = "Invalid tool call. " + reason + " No action was executed.";
-                    if (image != null) image = executeAndCapture(new Screenshot());
+                    image = executeAndCapture(new Screenshot());
                     continue;
                 }
 
@@ -133,7 +132,7 @@ public final class AgentLoop {
                         continue;
                     }
                     verifying = true;
-                    if (image != null) image = executeAndCapture(new Screenshot());
+                    image = executeAndCapture(new Screenshot());
                     continue;
                 }
 
@@ -149,7 +148,7 @@ public final class AgentLoop {
                 }
 
                 // Eine blockierte Aktion nicht noch einmal auf dem Rechner ausführen.
-                if (action.equals(lastFile) || progress.shouldSkip(action) || progress.stalled()) {
+                if (progress.shouldSkip(action) || progress.stalled()) {
                     feedback = "No progress. Do not repeat this action. Use another approach or finish BLOCKED.";
                     trace.line("retry", feedback);
                     if (++repeats >= 2 || progress.stalled()) return new Result(Status.BLOCKED, feedback);
@@ -163,18 +162,13 @@ public final class AgentLoop {
                     checkRunning();
                     try {
                         result = files.execute(file, task);
-                    } catch (java.nio.file.NoSuchFileException e) {
-                        result = "File or folder not found. Check the relative path.";
                     } catch (IOException | IllegalArgumentException e) {
                         result = "File operation failed. Check the file before retrying.";
                     }
-                    boolean writing = file instanceof FileTools.WriteFile || file instanceof FileTools.AppendFile;
-                    memory.rememberFile(file.name(), result, writing);
-                    image = null;
-                    lastFile = action;
+                    memory.rememberFile(file.name(), result, !(file instanceof FileTools.ReadFile));
+                    image = executeAndCapture(new Screenshot());
                     progress.reset();
                 } else {
-                    lastFile = null;
                     BufferedImage before = image;
                     image = executeAndCapture(action);
                     String warning = progress.observe(action, before, image);

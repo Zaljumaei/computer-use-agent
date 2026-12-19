@@ -10,7 +10,7 @@ public class ComputerToolsTest {
     @Test public void registersDesktopAndFileTools() {
         var builder = ResponseCreateParams.builder().model("test").input("test");
         register(builder);
-        assertEquals(13, builder.build().tools().orElseThrow().size());
+        assertEquals(10, builder.build().tools().orElseThrow().size());
     }
 
     @Test public void parsesActionsWithoutTouchingDesktop() throws IOException {

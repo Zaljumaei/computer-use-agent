@@ -30,16 +30,32 @@ Lernt dazu: merkt sich, was funktioniert hat, und nutzt es bei der nächsten Auf
 
 DeepSeek soll aus dem Auftrag und dem beobachteten Zustand die nächste Aktion auswählen. Der Java-Agent prüft die Aktion, führt sie in einer isolierten Umgebung aus und liefert die neue Beobachtung an das Modell zurück. Vor einer Erfolgsmeldung prüft der Agent das Ergebnis.
 
-Main wählt anhand von URLs und Stichwörtern den Modus. Jeder Modus hat eigene Beispiele im Systemprompt. Mit `--browser` verwendet dieselbe Agentenschleife [Playwright](../src/main/java/org/example/tools/browser) und zwölf Browserfunktionen und drei Dateiwerkzeuge. BrowserTools definiert die Aktionen, ToolRegistry validiert Modellaufrufe und PlaywrightBrowser bedient eine Seite in einem eigenen Edge-Profil. Nach jedem Schritt erhält das Modell das Seitenbild und eine auf 12.000 Zeichen begrenzte Struktur mit Elementreferenzen. Im Browsermodus sind keine Desktopaktionen registriert.
+[AgentService](../src/main/java/org/example/AgentService.java) startet den Agenten unabhängig von der Oberfläche. Main verarbeitet Terminalargumente und behält den Wetterauftrag als Beispiel ohne Argumente. Der Service selbst startet bei leerem Auftrag keine Demo.
 
-Im Desktopmodus sendet `client.computerUse().nextAction(prompt, screenshot)` das gesamte übergebene Bild als PNG zusammen mit dem Auftrag, den Systemanweisungen und den sieben Desktopfunktionen einschließlich open_spotlight und drei Dateiwerkzeugen. Nur freigegebene Testbilder verwenden. Der Rückgabewert enthält die Aufruf-ID und eine geprüfte Aktion. Die Ausführung bleibt separat.
+- Direkter Aufruf mit `new AgentService().run(task)`. Das Ergebnis enthält Status und Nachricht.
+- Für Swing und JavaFX mit `agent.runAsync(task, AgentMode.AUTO)` starten. Den im Konstruktor übergebenen Logempfänger und die Ergebnisanzeige mit SwingUtilities.invokeLater oder Platform.runLater auf den UI-Thread leiten.
+- Zum Abbrechen `agent.stop()` verwenden. Laufende externe Aufrufe können bis zur Rückkehr dauern. Pro Instanz ist ein Auftrag gleichzeitig möglich.
+
+AgentMode wählt anhand von URLs und Stichwörtern den Modus. Jeder Modus hat eigene Beispiele im Systemprompt. Mit `--browser` verwendet dieselbe Agentenschleife [Playwright](../src/main/java/org/example/tools/browser) und zwölf Browserfunktionen und sechs Dateiwerkzeuge. BrowserTools definiert die Aktionen, ToolRegistry validiert Modellaufrufe und PlaywrightBrowser bedient eine Seite in einem eigenen Edge-Profil. Nach jedem Schritt erhält das Modell das Seitenbild und eine auf 12.000 Zeichen begrenzte Struktur mit Elementreferenzen. Im Browsermodus sind keine Desktopaktionen registriert.
+
+Im Desktopmodus sendet `client.computerUse().nextAction(prompt, screenshot)` das gesamte übergebene Bild als PNG zusammen mit dem Auftrag, den Systemanweisungen und den sieben Desktopfunktionen einschließlich open_spotlight und sechs Dateiwerkzeugen. Nur freigegebene Testbilder verwenden. Der Rückgabewert enthält die Aufruf-ID und eine geprüfte Aktion. Die Ausführung bleibt separat.
 
 Im Paket [tools](../src/main/java/org/example/tools) definiert ComputerTools die Funktionen und prüft Argumente. RobotDesktop führt Aktionen ohne Konsolenabfrage auf dem primären Bildschirm aus und liefert ein Bild zurück. Der Systemprompt fordert vor irreversiblen Aktionen einen Stopp. Java kann die Auswirkung eines Klicks nicht zuverlässig erkennen. Die Texteingabe nutzt vorübergehend die Zwischenablage. Nur in einer isolierten Sitzung verwenden. AgentLoop übergibt den bisherigen Aktionsverlauf ohne eingegebene Texte. Für einen Erfolg muss das Modell die Aufgabe anhand eines neuen Screenshots erneut bestätigen. Diese Sichtprüfung zählt zum Limit von 50 Modellaufrufen und kann sich irren.
 
 Der [Fortschritts-Tracker](progress_tracker.md) enthält den aktuellen Stand, die nächsten Schritte und die Tests für die Demo.
 
+## Swing-Oberfläche
+
+AgentApp verbindet das Fenster mit AgentService. AgentPanel kennt nur die Schnittstelle AgentRunner. Der Service führt den Auftrag im Hintergrund aus, die Oberfläche aktualisiert Protokoll und Ergebnis im Swing-Thread. Beim Öffnen des Fensters startet noch kein Auftrag.
+
 ## Gedächtnis und Dateien
 
 AgentMemory hält während eines Auftrags die letzten zehn Schritte, die offenen und erledigten Teilziele, Fakten und Dateiresultate als JSON bereit. Das Modell bewertet beim nächsten Aufruf die Wirkung des vorherigen Schritts. Die Angaben sind Modellbeobachtungen und können fehlerhaft sein. Beim Programmende verfällt der Verlauf.
 
-FileTools liest und schreibt nur im Ordner `output` des Arbeitsverzeichnisses. Im Auftrag muss ein einfacher Dateiname wie `notizen.txt` stehen. `write_file` erstellt eine neue Datei. `append_file` bewahrt bestehende Zeilen und erkennt identische letzte Zeilen. Java liest Schreibvorgänge zur Kontrolle zurück. `read_file` übermittelt den Inhalt an das Modell. Nur Testdaten verwenden.
+FileTools liest PDF mit Textebene sowie UTF-8-TXT und CSV aus benannten Dateien oder Ordnern unter `output`. Wird Downloads ausdrücklich im Auftrag genannt, ist auch dieser Ordner lesbar. Keine versteckten Pfade oder symbolischen Links. Nur Testdaten verwenden. Dateinamen und gelesene Ausschnitte gehen an DeepSeek.
+
+- `list_files` liefert bis zu 30 Einträge und `file_info` Größe, Typ und Seitenzahl.
+- `read_file` liefert maximal 3.000 Zeichen ab Seite 1 und Offset 0. `search_in_file` liefert maximal fünf Ausschnitte mit je 300 Zeichen. Für weitere Ergebnisse nextPage und nextOffset übernehmen. Keine OCR.
+- `write_file` erstellt eine neue benannte TXT-Datei in output. `append_file` ergänzt Zeilen. Java prüft den gespeicherten Inhalt.
+
+Nach Dateiaktionen wird nur das letzte Dateiergebnis ohne neues Bild übergeben. Wichtige Fakten speichert das Modell als key=value. Derselbe Schlüssel aktualisiert den Wert. Die erste Bildschirmaufnahme bleibt bestehen. ProgressTracker vergleicht Bildstichproben. Bei zwei gleichen Aktionen ohne sichtbare Änderung fordert er eine andere Strategie und verhindert den dritten Versuch. Kleine Änderungen können unbemerkt bleiben.

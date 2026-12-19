@@ -15,6 +15,18 @@ import static org.junit.Assert.*;
 public class MemoryTest {
     @Rule public TemporaryFolder folder = new TemporaryFolder();
 
+    @Test public void updatesFactsByKeyAndDropsOldChunks() {
+        var memory = new AgentMemory("Test");
+        for (String fact : List.of("item.price=10", "item.price=12")) {
+            memory.update(new AgentMemory.Update("", "", List.of(fact), List.of(), List.of()));
+        }
+        memory.rememberFile("first.txt", "old chunk", false);
+        memory.rememberFile("next.txt", "new chunk", false);
+        assertFalse(memory.asJson().contains("old chunk"));
+        assertFalse(memory.asJson().contains("10"));
+        assertTrue(memory.asJson().contains("12"));
+    }
+
     @Test public void keepsFactsWhenStepsExpire() {
         var memory = new AgentMemory("Test");
         memory.update(new AgentMemory.Update("", "", List.of("8°C"), List.of(), List.of("Schreiben")));
@@ -29,7 +41,7 @@ public class MemoryTest {
         String name = "notizen.txt";
         files.execute(new WriteFile(name, "Alt"), name);
         files.execute(new WriteFile(name, "Neu"), name);
-        assertEquals("Read: Alt\n", files.execute(new ReadFile(name), name));
+        assertEquals("Alt\n", new com.fasterxml.jackson.databind.ObjectMapper().readTree(files.execute(new ReadFile(name), name)).get("content").asText());
         assertThrows(SecurityException.class, () -> files.execute(new ReadFile("../notizen.txt"), name));
         assertThrows(SecurityException.class, () -> files.execute(new ReadFile("fremd.txt"), name));
     }
@@ -50,6 +62,7 @@ public class MemoryTest {
                             List.of("Wetter"), List.of("Speichern"));
                     return new AgentLoop.Decision(new AppendFile("notizen.txt", forecast), update);
                 }
+                assertNull(image);
                 assertTrue(prompt.contains(forecast));
                 assertTrue(prompt.contains("Verified on disk"));
                 if (turn == 2) return new AgentLoop.Decision(new AppendFile("notizen.txt", forecast), AgentMemory.EMPTY);

@@ -1,12 +1,18 @@
 # Fortschritt – Computer Use Agent mit DeepSeek
 
-**Stand 19.12.2026 · Auftragsgedächtnis und Dateiwerkzeuge lokal getestet**
+**Stand 19.12.2026 · Dateisuche und Fortschrittsprüfung lokal getestet**
 
-**Als Nächstes** den Wetterauftrag mit DeepSeek in einer isolierten Sitzung prüfen und die Zeile in output/notizen.txt kontrollieren.
+**Als Nächstes** den Rechnungsauftrag mit DeepSeek in einer isolierten Sitzung prüfen. Erwartete Summe für die drei Testrechnungen ist 1.868,30 €.
 
 **Offene Desktoptests** [SpotlightAppSearch](../src/test/java/org/example/tools/SpotlightAppSearch.java) mit geschlossenem Spotlight starten und die Suche nach Safari beobachten. Danach [ManualDesktopCheck](../src/test/java/org/example/tools/ManualDesktopCheck.java) in IntelliJ über main starten und „Test starten“ klicken. Die sieben Prüfungen im Fenster ablesen. Ein erfolgreiches Bild des eigenen Fensters belegt noch keine Aufnahmeberechtigung für fremde Programme.
 
 ## Erledigt
+
+- [x] Begrenzte Dateizugriffe für PDF, TXT und CSV, Fakten nach Schlüssel und Wiederholungsschutz eingebaut.
+
+- [x] Swing-Oberfläche mit Moduswahl, Start, Abbruch, Protokoll und Endergebnis erstellt.
+
+- [x] Synchronen und asynchronen Agentenstart mit Logempfänger und Stoppfunktion bereitgestellt.
 
 - [x] Gedächtnis, Teilziele, Fakten und drei Dateiwerkzeuge in beiden Modi integriert.
 
@@ -23,6 +29,10 @@
 - [ ] Live-Verbindung und Modellantwort prüfen.
 
 ## Start in IntelliJ
+
+Für die Oberfläche [AgentApp](../src/main/java/org/example/ui/AgentApp.java) über main starten. Auftrag eingeben, Modus auswählen und Run agent anklicken. Stop fordert einen Abbruch an. Bis der aktive Aufruf zurückkehrt, bleibt der Start gesperrt. Final result zeigt das Ergebnis oder den Abbruchgrund.
+
+### Terminal
 
 Main erkennt Webaufgaben anhand von URLs und Stichwörtern. Mit `--browser` oder `--desktop` lässt sich die Auswahl erzwingen. Ohne Argumente startet die Wetteraufgabe. Drei aufeinanderfolgende Screenshot-Anfragen stoppen den Lauf.
 
@@ -51,7 +61,7 @@ Das OpenAI-Java-SDK sendet Anfragen an https://api.deepseek.com/responses und ve
 
 ## Arbeitsprotokoll
 
-Nach jeder Arbeitseinheit die Checkliste und **Als Nächstes** den Wetterauftrag mit DeepSeek in einer isolierten Sitzung prüfen und die Zeile in output/notizen.txt kontrollieren.
+Nach jeder Arbeitseinheit die Checkliste und **Als Nächstes** den Rechnungsauftrag mit DeepSeek in einer isolierten Sitzung prüfen. Erwartete Summe für die drei Testrechnungen ist 1.868,30 €.
 
 **Offene Desktoptests** aktualisieren. Hier jeweils Datum, Änderung, Prüfergebnis und offene Punkte ergänzen.
 
@@ -72,3 +82,7 @@ Nach jeder Arbeitseinheit die Checkliste und **Als Nächstes** den Wetterauftrag
 | 19.12.2026 | Getrennte Prompts, automatische Moduswahl und open_spotlight ergänzt | 18 Tests bestanden. Keine echte Spotlight- oder DeepSeek-Sitzung. |
 | 19.12.2026 | AgentMemory und TXT-Dateiwerkzeuge ergänzt | 21 Tests bestanden. Modell simuliert, echte temporäre Datei samt Duplikatschutz geprüft. |
 | 19.12.2026 | Englisches, nummeriertes Schrittprotokoll eingeführt | 22 Tests bestanden. Live-Ausgabe mit DeepSeek noch offen. |
+| 19.12.2026 | AgentService und AgentMode aus Main ausgelagert | 25 Tests bestanden. Keine grafische Oberfläche oder Live-Anfrage getestet. |
+| 19.12.2026 | Swing-Oberfläche mit AgentRunner verbunden | 26 Tests bestanden. Swing-Komponenten ohne sichtbares Fenster und ohne Live-Modell getestet. |
+| 19.12.2026 | Tool-Aufruf angefordert, fehlende Memory-Felder toleriert und Fehlerdiagnosen präzisiert | 27 Tests bestanden. Ursprüngliche Live-Antwort unbekannt. |
+| 19.12.2026 | Dateisuche, Speicher und Fortschrittsprüfung | 32 Tests bestanden. Alle drei Bruttobeträge lokal extrahiert. Live-Modell offen. |

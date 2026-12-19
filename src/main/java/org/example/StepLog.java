@@ -22,12 +22,19 @@ final class StepLog {
 
     void action(Action action, String description, String result) {
         if (action instanceof FileAction file) {
-            String path = "output/" + file.name();
+            boolean writing = file instanceof WriteFile || file instanceof AppendFile;
+            String path = writing ? "output/" + file.name() : file.name();
             if (result.startsWith("Verified on disk:")) {
                 line("write", path);
                 line("verify", path + " matches the requested text");
-            } else if (result.startsWith("Read:")) {
-                line("read", path);
+            } else if (!writing && result.startsWith("{")) {
+                String operation = switch (file) {
+                    case ListFiles list -> "list";
+                    case FileInfo info -> "info";
+                    case SearchInFile search -> "search";
+                    default -> "read";
+                };
+                line(operation, path);
             } else {
                 line("error", path + " — " + result);
             }

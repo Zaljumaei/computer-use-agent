@@ -47,9 +47,10 @@ public class ComputerUseClientTest {
             assertEquals(new ComputerTools.Click(3, 1), proposal.action());
             var request = new ObjectMapper().readTree(body.get());
             assertTrue(request.path("instructions").asText().contains("4 x 2"));
+            assertEquals("required", request.path("tool_choice").asText());
             var names = new HashSet<String>();
             request.path("tools").forEach(tool -> names.add(tool.path("name").asText()));
-            assertEquals(Set.of("read_file", "write_file", "append_file", "open_spotlight", "click", "type", "scroll", "press_key", "finish", "screenshot"), names);
+            assertEquals(Set.of("list_files", "file_info", "search_in_file", "read_file", "write_file", "append_file", "open_spotlight", "click", "type", "scroll", "press_key", "finish", "screenshot"), names);
             for (var tool : request.path("tools")) {
                 assertTrue(tool.at("/parameters/properties/memory/properties/facts").isObject());
             }
@@ -60,8 +61,15 @@ public class ComputerUseClientTest {
             assertTrue(url.startsWith("data:image/png;base64,"));
             var decoded = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(url.split(",")[1])));
             assertEquals(image.getRGB(3, 1), decoded.getRGB(3, 1));
+            output.set("");
+            var missing = assertThrows(IOException.class, () -> agent.nextAction("Test", image));
+            assertTrue(missing.getMessage().contains("No tool call"));
+            output.set(click.replace("call_1", "   "));
+            var blankId = assertThrows(IOException.class, () -> agent.nextAction("Test", image));
+            assertEquals("Missing tool call ID.", blankId.getMessage());
             output.set(click + "," + click);
-            assertThrows(IOException.class, () -> agent.nextAction("Test", image));
+            var multiple = assertThrows(IOException.class, () -> agent.nextAction("Test", image));
+            assertTrue(multiple.getMessage().contains("2 tool calls"));
             output.set(click);
             assertThrows(IOException.class, () -> agent.nextAction("Test", image.getSubimage(0, 0, 3, 2)));
 
@@ -78,6 +86,15 @@ public class ComputerUseClientTest {
             var decision = agent.plan("Test", image);
             assertTrue(decision.memory().facts().contains("8°C"));
             assertTrue(decision.action() instanceof org.example.tools.files.FileTools.AppendFile);
+
+            memory.remove("completed");
+            memory.remove("remaining");
+            output.set(json.createObjectNode().put("type", "function_call").put("call_id", "id4")
+                    .put("name", "append_file").put("arguments", arguments.toString()).toString());
+            var partial = agent.plan("Test", null);
+            assertEquals(1, json.readTree(body.get()).at("/input/0/content").size());
+            assertTrue(partial.memory().remaining().isEmpty());
+            assertTrue(partial.memory().facts().contains("8°C"));
 
             // Derselbe Endpunkt bekommt im Browsermodus nur die Browserfunktionen.
             output.set("""

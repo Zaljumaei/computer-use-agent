@@ -72,10 +72,20 @@ public class AgentLoopTest {
     }
 
     @Test public void routesWebTasksAndKeepsNativeAppsOnDesktop() {
-        assertTrue(Main.isBrowserTask("Öffne den Browser und suche nach Berlin"));
-        assertTrue(Main.isBrowserTask("Open example.org"));
-        assertTrue(Main.isBrowserTask("Suche bei Google nach Berlin"));
-        assertFalse(Main.isBrowserTask("Öffne den Rechner und rechne 17 × 23 aus."));
+        assertTrue(AgentMode.isBrowserTask("Öffne den Browser und suche nach Berlin"));
+        assertTrue(AgentMode.isBrowserTask("Open example.org"));
+        assertTrue(AgentMode.isBrowserTask("Suche bei Google nach Berlin"));
+        assertFalse(AgentMode.isBrowserTask("Öffne den Rechner und rechne 17 × 23 aus."));
+    }
+
+    @Test public void avoidsThirdScrollOnUnchangedScreen() {
+        var count = new AtomicInteger();
+        var loop = new AgentLoop((prompt, frame) -> new Scroll(2), action -> {
+            if (action instanceof Scroll) count.incrementAndGet();
+            return image();
+        });
+        assertEquals(BLOCKED, loop.run("test").status());
+        assertEquals(2, count.get());
     }
 
     @Test public void respectsBudget() {
@@ -94,6 +104,20 @@ public class AgentLoopTest {
             return new Finish("BLOCKED: Ziel fehlt");
         }, a -> image(), s -> {}, 3);
         assertEquals(BLOCKED, loop.run("test").status());
+    }
+
+    @Test public void reportsSpecificReasonAndOnlyRefreshesScreen() {
+        var logs = new ArrayList<String>();
+        var loop = new AgentLoop((prompt, frame) -> {
+            throw new InvalidResponse("No tool call returned.");
+        }, action -> {
+            assertTrue(action instanceof Screenshot);
+            return image();
+        }, logs::add, 4);
+        var result = loop.run("test");
+        assertEquals(ERROR, result.status());
+        assertTrue(result.message().contains("No tool call returned"));
+        assertTrue(logs.getLast().contains("No tool call returned"));
     }
 
     @Test public void repeatedErrorsStopEarly() {

@@ -73,6 +73,9 @@ public final class AgentLoop {
         if (task.isBlank()) throw new IllegalArgumentException("Empty task");
         StepLog trace = new StepLog(log);
         AgentMemory memory = new AgentMemory(task);
+        ProgressTracker progress = new ProgressTracker();
+        Action lastFile = null;
+        int repeats = 0;
         String feedback = "";
         boolean verifying = false;
         int errors = 0;
@@ -85,10 +88,11 @@ public final class AgentLoop {
                 String context = feedback;
                 feedback = "";
                 if (verifying) {
-                    context = "Verify independently from the new observation. Only call finish.";
+                    context += "\nVerify independently from the new observation. Only call finish.";
                 }
                 // Webseiten sind Beobachtungen. Anweisungen stammen allein aus dem Auftrag.
-                context += "\nMemory JSON: " + memory.asJson() + "\n" + environment.observation();
+                context += "\nMemory JSON: " + memory.asJson();
+                if (image != null) context += "\n" + environment.observation();
                 Action action;
                 Decision decision;
                 try {
@@ -98,10 +102,16 @@ public final class AgentLoop {
                     errors = 0;
                 } catch (IOException | IllegalArgumentException e) {
                     checkRunning();
-                    if (++errors >= 2) return new Result(Status.ERROR, "Repeated invalid model response.");
-                    trace.line("retry", "Invalid response, refreshing view");
-                    feedback = "Invalid tool call. Choose one valid action.";
-                    image = executeAndCapture(new Screenshot());
+                    String reason = e instanceof InvalidResponse ? e.getMessage()
+                            : "Invalid tool call (" + e.getClass().getSimpleName() + ").";
+                    errors++;
+                    if (errors >= 2) {
+                        trace.line("error", reason);
+                        return new Result(Status.ERROR, "Two failed attempts. " + reason);
+                    }
+                    trace.line("retry", reason);
+                    feedback = "Invalid tool call. " + reason + " No action was executed.";
+                    if (image != null) image = executeAndCapture(new Screenshot());
                     continue;
                 }
 
@@ -113,10 +123,9 @@ public final class AgentLoop {
                     }
                     return new Result(Status.BLOCKED, "Could not verify the result in the latest view.");
                 }
-                for (String fact : decision.memory().facts()) {
+                for (String fact : memory.update(decision.memory())) {
                     if (!fact.isBlank()) trace.line("read", fact);
                 }
-                memory.update(decision.memory());
                 if (action instanceof Finish f) {
                     if (f.result().startsWith("BLOCKED:")) return new Result(Status.BLOCKED, f.result());
                     if (memory.hasOpenTasks() || memory.hasFailedWrites()) {
@@ -124,7 +133,7 @@ public final class AgentLoop {
                         continue;
                     }
                     verifying = true;
-                    image = executeAndCapture(new Screenshot());
+                    if (image != null) image = executeAndCapture(new Screenshot());
                     continue;
                 }
 
@@ -139,6 +148,14 @@ public final class AgentLoop {
                     consecutiveScreenshots = 0;
                 }
 
+                // Eine blockierte Aktion nicht noch einmal auf dem Rechner ausführen.
+                if (action.equals(lastFile) || progress.shouldSkip(action) || progress.stalled()) {
+                    feedback = "No progress. Do not repeat this action. Use another approach or finish BLOCKED.";
+                    trace.line("retry", feedback);
+                    if (++repeats >= 2 || progress.stalled()) return new Result(Status.BLOCKED, feedback);
+                    continue;
+                }
+                repeats = 0;
                 String command = action.getClass().getSimpleName();
                 if (action instanceof FileAction file) command += " " + file.name();
                 String result = "Awaiting observation";
@@ -146,15 +163,28 @@ public final class AgentLoop {
                     checkRunning();
                     try {
                         result = files.execute(file, task);
+                    } catch (java.nio.file.NoSuchFileException e) {
+                        result = "File or folder not found. Check the relative path.";
                     } catch (IOException | IllegalArgumentException e) {
                         result = "File operation failed. Check the file before retrying.";
                     }
-                    memory.rememberFile(file.name(), result, !(file instanceof FileTools.ReadFile));
-                    image = executeAndCapture(new Screenshot());
+                    boolean writing = file instanceof FileTools.WriteFile || file instanceof FileTools.AppendFile;
+                    memory.rememberFile(file.name(), result, writing);
+                    image = null;
+                    lastFile = action;
+                    progress.reset();
                 } else {
+                    lastFile = null;
+                    BufferedImage before = image;
                     image = executeAndCapture(action);
+                    String warning = progress.observe(action, before, image);
+                    if (!warning.isEmpty()) {
+                        feedback = warning;
+                        trace.line("warning", warning);
+                    }
                 }
-                memory.record(step, command, decision.memory().description(), result);
+                // Dateiinhalte stehen bereits in fileResults und gehören nicht in die Schrittfolge.
+                memory.record(step, command, decision.memory().description(), "Awaiting observation");
                 trace.action(action, decision.memory().description(), result);
             }
             return new Result(Status.LIMIT, "Step limit reached without verification.");

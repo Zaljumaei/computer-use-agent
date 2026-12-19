@@ -19,7 +19,7 @@ public final class AgentMemory {
     public record Step(int number, String command, String description, String result) {}
     private final String task;
     private final List<Step> steps = new ArrayList<>();
-    private final Set<String> facts = new LinkedHashSet<>();
+    private final Map<String, String> facts = new LinkedHashMap<>();
     private final Set<String> completed = new LinkedHashSet<>();
     private final Set<String> remaining = new LinkedHashSet<>();
     private final Map<String, String> files = new LinkedHashMap<>();
@@ -28,16 +28,27 @@ public final class AgentMemory {
     public AgentMemory(String task) { this.task = task; }
 
     // Erst das neue Bild zeigt, ob die letzte Aktion erfolgreich war.
-    public void update(Update update) {
+    public List<String> update(Update update) {
         if (!steps.isEmpty() && !update.previousResult().isBlank()) {
             Step last = steps.getLast();
             steps.set(steps.size() - 1, new Step(last.number(), last.command(),
                     last.description(), update.previousResult()));
         }
-        facts.addAll(update.facts());
+        List<String> changes = new ArrayList<>();
+        for (String fact : update.facts()) {
+            if (fact.isBlank()) continue;
+            int separator = fact.indexOf('=');
+            String key = separator > 0 ? fact.substring(0, separator) : fact;
+            String value = separator > 0 ? fact.substring(separator + 1).strip() : fact;
+            key = key.strip().toLowerCase(Locale.ROOT).replaceFirst("[.!]+$", "");
+            if (key.isBlank() || value.isBlank()) continue;
+            String previous = facts.put(key, value);
+            if (!value.equals(previous)) changes.add(fact);
+        }
         completed.addAll(update.completed());
         remaining.addAll(update.remaining());
         remaining.removeAll(completed);
+        return changes;
     }
 
     public void record(int number, String command, String description, String result) {
@@ -48,6 +59,8 @@ public final class AgentMemory {
     private final Set<String> failedWrites = new HashSet<>();
 
     public void rememberFile(String name, String result, boolean writing) {
+        // Nur das jüngste Dokumentfragment senden, keine Sammlung ganzer Dokumente.
+        files.clear();
         files.put(name, result);
         if (writing) {
             if (result.startsWith("Verified on disk:")) failedWrites.remove(name);
